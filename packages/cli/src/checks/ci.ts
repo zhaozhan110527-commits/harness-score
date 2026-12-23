@@ -1,5 +1,5 @@
 import type { Check, ScanContext } from '../types.js';
-import { commandFailureSwallowed, safeJsonParse } from '../util.js';
+import { gatingCommandSegments, safeJsonParse } from '../util.js';
 import { expandCiWithComposerScripts } from './composer.js';
 
 // Every provider is matched depth-independently: in a workspace layout the
@@ -164,9 +164,10 @@ const LINT_CMD_RE =
  */
 function gatingMatch(content: string, re: RegExp): RegExpMatchArray | null {
   for (const line of content.split(/\r?\n/)) {
-    if (commandFailureSwallowed(line)) continue;
-    const match = line.match(re);
-    if (match) return match;
+    for (const segment of gatingCommandSegments(line)) {
+      const match = segment.match(re);
+      if (match) return match;
+    }
   }
   return null;
 }
