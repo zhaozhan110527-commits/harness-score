@@ -1152,6 +1152,41 @@ describe('ci checks', () => {
     expect((await check('CI-03')).run(ctx).passed).toBe(false);
   });
 
+  test.each(['npm test || true', 'npm test || :', 'pytest || echo "tests failed"', 'npm test; exit 0'])(
+    'CI-02 does not pass when the test command cannot fail CI: %s',
+    async (run) => {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed).toBe(false);
+    },
+  );
+
+  test('CI-03 does not pass when the lint command cannot fail CI', async () => {
+    const ctx = fakeContext({ '.github/workflows/ci.yml': 'run: npm run lint || true' });
+    expect((await check('CI-03')).run(ctx).passed).toBe(false);
+  });
+
+  test('CI-02 still passes when a swallowed invocation is followed by a real one', async () => {
+    const ctx = fakeContext({
+      '.github/workflows/ci.yml': 'steps:\n  - run: npm test || true\n  - run: npm test',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(true);
+  });
+
+  test('CI-02 still passes for a retry and for a failure handler that exits non-zero', async () => {
+    for (const run of ['npm test || npm test', 'npm test || (echo failed; exit 1)']) {
+      const ctx = fakeContext({ '.github/workflows/ci.yml': `run: ${run}` });
+      expect((await check('CI-02')).run(ctx).passed, run).toBe(true);
+    }
+  });
+
+  test('CI-02 does not expand a composer script whose failure is swallowed', async () => {
+    const ctx = fakeContext({
+      'composer.json': JSON.stringify({ scripts: { teste: 'vendor/bin/pest' } }),
+      '.github/workflows/ci.yml': 'run: composer teste || true',
+    });
+    expect((await check('CI-02')).run(ctx).passed).toBe(false);
+  });
+
   test('CI-04 fails with no pre-commit tooling', async () => {
     const ctx = fakeContext({ 'package.json': JSON.stringify({}) });
     expect((await check('CI-04')).run(ctx).passed).toBe(false);

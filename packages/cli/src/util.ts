@@ -241,3 +241,18 @@ export function parseTomlTopLevelStrings(content: string): Record<string, string
   }
   return result;
 }
+
+/**
+ * Whether a shell command line discards its own failure: `cmd || true`,
+ * `cmd || :`, `cmd || echo …` (a handler that itself succeeds), or a trailing
+ * `; exit 0`. A retry (`cmd || cmd`) and a handler that exits non-zero
+ * (`cmd || (echo failed; exit 1)`) do not swallow the failure.
+ */
+export function commandFailureSwallowed(line: string): boolean {
+  const trimmed = line.trim().replace(/\s+#.*$/, '');
+  return (
+    /\|\|\s*(?:true|:|exit\s+0)\s*$/.test(trimmed) ||
+    /\|\|\s*(?:echo|printf)\b[^;|&]*$/.test(trimmed) ||
+    /;\s*exit\s+0\s*$/.test(trimmed)
+  );
+}
